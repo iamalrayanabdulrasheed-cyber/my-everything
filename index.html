@@ -4,51 +4,58 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>My Everything</title>
+<title>MY EVERYTHING</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   min-height: 100vh;
   background: #000;
   color: white;
+  font-family: monospace;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 30px 10px;
-  font-family: monospace;
+  padding: 35px 12px;
 }
 
 h1 {
   font-size: 17px;
-  letter-spacing: 8px;
   font-weight: 400;
-  margin: 15px 0 28px;
+  letter-spacing: 8px;
+  margin: 15px 0 30px;
+  text-align: center;
 }
 
 input {
-  margin-bottom: 25px;
   max-width: 95%;
+  margin-bottom: 20px;
 }
 
-#art {
-  font-family: monospace;
-  font-size: clamp(5px, 1.1vw, 9px);
-  line-height: 1.25;
-  letter-spacing: 1px;
-  white-space: pre;
+#status {
+  color: #888;
+  font-size: 11px;
+  letter-spacing: 2px;
+  margin: 8px 0 22px;
   text-align: center;
-  overflow-x: auto;
-  max-width: 100%;
+}
+
+#portrait {
+  display: block;
+  width: min(92vw, 420px);
+  height: auto;
+  background: #000;
 }
 
 footer {
-  margin-top: 30px;
-  color: #777;
-  letter-spacing: 3px;
+  margin-top: 35px;
+  color: #666;
   font-size: 10px;
+  letter-spacing: 3px;
 }
 </style>
 </head>
@@ -59,72 +66,139 @@ footer {
 
 <input type="file" id="photo" accept="image/*">
 
-<div id="art">YOUR PORTRAIT WILL APPEAR HERE</div>
+<div id="status">CHOOSE A PHOTO</div>
+
+<canvas id="portrait"></canvas>
 
 <footer>MADE WITH EVERYTHING</footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"></script>
+
 <script>
 const input = document.getElementById("photo");
-const output = document.getElementById("art");
+const output = document.getElementById("portrait");
+const status = document.getElementById("status");
 
-input.addEventListener("change", event => {
+const ctx = output.getContext("2d");
+
+let sourceCanvas = document.createElement("canvas");
+let sourceCtx = sourceCanvas.getContext("2d");
+
+let width = 0;
+let height = 0;
+
+const segmenter = new SelfieSegmentation({
+  locateFile: file =>
+    `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+});
+
+segmenter.setOptions({
+  modelSelection: 1
+});
+
+segmenter.onResults(results => {
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = width;
+  maskCanvas.height = height;
+
+  const maskCtx = maskCanvas.getContext("2d");
+  maskCtx.drawImage(results.segmentationMask, 0, 0, width, height);
+
+  const pixels = sourceCtx.getImageData(
+    0, 0, width, height
+  ).data;
+
+  const mask = maskCtx.getImageData(
+    0, 0, width, height
+  ).data;
+
+  output.width = width;
+  output.height = height;
+
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, width, height);
+
+  const spacing = 2.5;
+  const radius = 1.15;
+
+  for (let y = 0; y < height; y += spacing) {
+    for (let x = 0; x < width; x += spacing) {
+
+      const px = Math.min(width - 1, Math.floor(x + spacing / 2));
+      const py = Math.min(height - 1, Math.floor(y + spacing / 2));
+
+      const i = (py * width + px) * 4;
+
+      const visibility = mask[i];
+
+      if (visibility < 70) continue;
+
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+
+      ctx.globalAlpha = visibility / 255;
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+
+      ctx.beginPath();
+      ctx.arc(
+        x + spacing / 2,
+        y + spacing / 2,
+        radius,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  status.textContent = "YOUR PORTRAIT IS READY";
+});
+
+input.addEventListener("change", async event => {
   const file = event.target.files[0];
+
   if (!file) return;
 
-  const img = new Image();
+  const image = new Image();
+  const imageURL = URL.createObjectURL(file);
 
-  img.onload = () => {
-    const width = 85;
-    const height = Math.max(
-      1,
-      Math.floor(width * img.height / img.width * 0.5)
+  status.textContent = "PREPARING YOUR PORTRAIT...";
+
+  image.onload = async () => {
+    const scale = Math.min(
+      420 / image.width,
+      700 / image.height,
+      1
     );
 
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
+    width = Math.round(image.width * scale);
+    height = Math.round(image.height * scale);
 
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0, width, height);
+    sourceCanvas.width = width;
+    sourceCanvas.height = height;
 
-    const pixels = ctx.getImageData(
-      0, 0, width, height
-    ).data;
+    sourceCtx.drawImage(image, 0, 0, width, height);
 
-    const chars = "@%#*+=-:. ";
+    status.textContent = "REMOVING BACKGROUND...";
 
-    let result = "";
-
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 4;
-
-        const r = pixels[i];
-        const g = pixels[i + 1];
-        const b = pixels[i + 2];
-
-        const brightness =
-          r * 0.299 + g * 0.587 + b * 0.114;
-
-        const index = Math.min(
-          chars.length - 1,
-          Math.floor(brightness / 256 * chars.length)
-        );
-
-        const char = chars[index];
-
-        result += `<span style="color:rgb(${r},${g},${b})">${char} </span>`;
-      }
-
-      result += "<br>";
+    try {
+      await segmenter.send({ image });
+    } catch (error) {
+      status.textContent = "COULD NOT PROCESS PHOTO. PLEASE TRY AGAIN.";
+      console.error(error);
     }
 
-    output.replaceChildren();
-output.insertAdjacentHTML("beforeend", result);
-    URL.revokeObjectURL(img.src);
+    URL.revokeObjectURL(imageURL);
   };
 
-  img.src = URL.createObjectURL(file);
+  image.onerror = () => {
+    status.textContent = "COULD NOT LOAD PHOTO.";
+    URL.revokeObjectURL(imageURL);
+  };
+
+  image.src = imageURL;
 });
 </script>
 
