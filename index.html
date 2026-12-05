@@ -119,7 +119,8 @@ input.addEventListener("change", event => {
       result += "<br>";
     }
 
-    output.innerHTML = result;
+    output.replaceChildren();
+output.insertAdjacentHTML("beforeend", result);
     URL.revokeObjectURL(img.src);
   };
 
