@@ -16,52 +16,38 @@ body {
   min-height: 100vh;
   background: #000;
   color: white;
+  font-family: monospace;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  font-family: monospace;
-  overflow-x: hidden;
+  padding: 25px 10px;
 }
 
 h1 {
-  font-weight: 300;
-  letter-spacing: 8px;
-  font-size: 24px;
-  margin-bottom: 30px;
-}
-
-#portrait {
-  width: min(95vw, 850px);
-  text-align: center;
-}
-
-#portrait pre {
-  font-size: clamp(4px, 1vw, 9px);
-  line-height: 1.05;
-  white-space: pre;
-  color: white;
-  text-shadow: 0 0 5px #aaa;
+  font-size: 17px;
+  letter-spacing: 7px;
+  font-weight: 400;
+  margin-bottom: 25px;
 }
 
 input {
-  margin: 25px;
+  margin-bottom: 25px;
+  max-width: 90%;
   color: white;
 }
 
-button {
-  background: white;
-  color: black;
-  border: none;
-  padding: 12px 24px;
-  cursor: pointer;
-  border-radius: 3px;
+pre {
+  font-family: "Noto Sans JP", "Yu Gothic", monospace;
+  font-size: clamp(6px, 1.5vw, 10px);
+  line-height: 0.95;
+  letter-spacing: 0;
+  white-space: pre;
+  text-align: center;
+  color: #fff;
+  overflow: visible;
 }
 
-.hint {
-  color: #777;
-  font-size: 12px;
-}
 </style>
 </head>
 
@@ -69,72 +55,70 @@ button {
 
 <h1>MY EVERYTHING</h1>
 
-<div id="portrait">
-  <p class="hint">Choose a photograph to bring the portrait to life.</p>
-</div>
-
 <input type="file" id="photo" accept="image/*">
 
-<p class="hint">Move your cursor to interact.</p>
+<pre id="art">Choose a photo...</pre>
 
 <script>
 const input = document.getElementById("photo");
-const portrait = document.getElementById("portrait");
+const output = document.getElementById("art");
 
-const characters = " .,:;irsXA253hMHGS#9B&@";
-
-input.addEventListener("change", () => {
-  const file = input.files[0];
+input.addEventListener("change", function(event) {
+  const file = event.target.files[0];
   if (!file) return;
 
-  const image = new Image();
-  image.onload = () => {
-    const canvas = document.createElement("canvas");
-    const width = 100;
-    const height = Math.max(1, Math.round(
-      width * image.height / image.width * 0.5
-    ));
+  const img = new Image();
+  img.onload = function() {
+    const width = 55;
+    const height = Math.max(
+      1,
+      Math.floor(width * img.height / img.width)
+    );
 
+    const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
 
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(image, 0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
 
     const pixels = ctx.getImageData(
       0, 0, width, height
     ).data;
+
+    const chars = "　・、。ー一二三四五六七八九十木水火山川日月目口人のはしすいか";
 
     let result = "";
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4;
-        const brightness = (
-          pixels[i] + pixels[i+1] + pixels[i+2]
-        ) / 3;
 
-        const index = Math.floor(
-          (brightness / 255) * (characters.length - 1)
+        let brightness =
+          (pixels[i] * 0.299 +
+           pixels[i + 1] * 0.587 +
+           pixels[i + 2] * 0.114);
+
+        brightness = Math.max(
+          0, Math.min(255, (brightness - 35) * 1.35)
         );
 
-        result += characters[index];
+        const index = Math.floor(
+          brightness / 256 * chars.length
+        );
+
+        result += chars[index];
       }
       result += "\n";
     }
 
-    portrait.innerHTML = "";
-    const pre = document.createElement("pre");
-    pre.textContent = result;
-    portrait.appendChild(pre);
-
-    URL.revokeObjectURL(image.src);
+    output.textContent = result;
+    URL.revokeObjectURL(img.src);
   };
 
-  image.src = URL.createObjectURL(file);
+  img.src = URL.createObjectURL(file);
 });
 </script>
 
 </body>
 </html>
-
