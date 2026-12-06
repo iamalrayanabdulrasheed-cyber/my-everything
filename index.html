@@ -106,6 +106,7 @@ const characters = "@#%*+=-:.";
 const cellWidth = 4.5;
 const cellHeight = 6;
 
+
 function preparePortrait(results) {
 
   const imageData = sourceCtx.getImageData(
@@ -129,30 +130,63 @@ function preparePortrait(results) {
   const rows = Math.floor(height / cellHeight);
 
   for (let row = 0; row < rows; row++) {
-
     for (let col = 0; col < columns; col++) {
 
-      const x = Math.floor((col + 0.5) * cellWidth);
-      const y = Math.floor((row + 0.5) * cellHeight);
+      let totalR = 0;
+      let totalG = 0;
+      let totalB = 0;
+      let totalBrightness = 0;
+      let totalVisibility = 0;
+      let samples = 0;
 
-      const index = (y * width + x) * 4;
+      const centerX = Math.floor((col + 0.5) * cellWidth);
+      const centerY = Math.floor((row + 0.5) * cellHeight);
 
-      const r = Math.min(255, imageData[index] * 1.5 + 35);
-      const g = Math.min(255, imageData[index + 1] * 1.5 + 35);
-      const b = Math.min(255, imageData[index + 2] * 1.5 + 35);
+      for (let sy = -1; sy <= 1; sy++) {
+        for (let sx = -1; sx <= 1; sx++) {
 
-      const visibility = maskData[index];
+          const px = Math.max(
+            0, Math.min(width - 1, centerX + sx)
+          );
+
+          const py = Math.max(
+            0, Math.min(height - 1, centerY + sy)
+          );
+
+          const index = (py * width + px) * 4;
+
+          totalR += imageData[index];
+          totalG += imageData[index + 1];
+          totalB += imageData[index + 2];
+          totalVisibility += maskData[index];
+
+          samples++;
+        }
+      }
+
+      const visibility = totalVisibility / samples;
 
       if (visibility < 65) continue;
+
+      const r = totalR / samples;
+      const g = totalG / samples;
+      const b = totalB / samples;
 
       const brightness =
         r * 0.299 +
         g * 0.587 +
         b * 0.114;
 
+      const contrast = Math.max(
+        0,
+        Math.min(255, (brightness - 110) * 1.35 + 110)
+      );
+
       const charIndex = Math.min(
         characters.length - 1,
-        Math.floor(brightness / 256 * characters.length)
+        Math.floor(
+          (255 - contrast) / 256 * characters.length
+        )
       );
 
       const character = characters[charIndex];
@@ -163,12 +197,13 @@ function preparePortrait(results) {
         x: col * cellWidth,
         y: row * cellHeight,
         char: character,
-        color: `rgb(${r},${g},${b})`,
+        color: `rgb(${Math.min(255, r * 1.15)},${Math.min(255, g * 1.15)},${Math.min(255, b * 1.15)})`,
         alpha: visibility / 255,
         phase: Math.random() * Math.PI * 2
       });
     }
   }
+}
 
   ready = true;
   status.textContent = "YOUR PORTRAIT IS ALIVE";
