@@ -103,8 +103,8 @@ const maskCtx = maskCanvas.getContext("2d");
 
 const characters = "@#%*+=-:.";
 
-const cellWidth = 5.5;
-const cellHeight = 8;
+const cellWidth = 4.5;
+const cellHeight = 6;
 
 function preparePortrait(results) {
 
@@ -187,7 +187,7 @@ function animate(time = 0) {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, width, height);
 
-  ctx.font = "8px monospace";
+  ctx.font = "6px monospace";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
 
@@ -251,8 +251,8 @@ input.addEventListener("change", event => {
   image.onload = async () => {
 
     const scale = Math.min(
-      420 / image.width,
-      700 / image.height,
+      600 / image.width,
+      900 / image.height,
       1
     );
 
