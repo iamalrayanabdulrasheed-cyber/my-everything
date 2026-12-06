@@ -16,19 +16,19 @@ body {
   min-height: 100vh;
   background: #000;
   color: white;
-  font-family: monospace;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 35px 12px;
+  padding: 35px 10px;
+  font-family: monospace;
 }
 
 h1 {
   font-size: 17px;
   font-weight: 400;
   letter-spacing: 8px;
-  margin: 15px 0 30px;
   text-align: center;
+  margin: 15px 0 30px;
 }
 
 input {
@@ -37,16 +37,16 @@ input {
 }
 
 #status {
-  color: #888;
-  font-size: 11px;
-  letter-spacing: 2px;
-  margin: 8px 0 22px;
+  color: #777;
+  font-size: 10px;
+  letter-spacing: 3px;
   text-align: center;
+  margin-bottom: 22px;
 }
 
 #portrait {
   display: block;
-  width: min(92vw, 420px);
+  width: min(94vw, 420px);
   height: auto;
   background: #000;
 }
@@ -73,10 +73,8 @@ footer {
 <footer>MADE WITH EVERYTHING</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
 
 <script>
-
 const input = document.getElementById("photo");
 const output = document.getElementById("portrait");
 const status = document.getElementById("status");
@@ -87,160 +85,163 @@ const segmenter = new SelfieSegmentation({
     `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
 });
 
-segmenter.setOptions({ modelSelection: 1 });
-
-const faceMesh = new FaceMesh({
-  locateFile: file =>
-    `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
-});
-
-faceMesh.setOptions({
-  maxNumFaces: 1,
-  refineLandmarks: true,
-  minDetectionConfidence: 0.5,
-  minTrackingConfidence: 0.5
+segmenter.setOptions({
+  modelSelection: 1
 });
 
 let width = 0;
 let height = 0;
-let currentImage = null;
-let baseCanvas = document.createElement("canvas");
-let baseCtx = baseCanvas.getContext("2d");
-let eyePoints = [];
-let pointerX = 0;
-let pointerY = 0;
+let cells = [];
+let animationFrame = null;
+let ready = false;
 
-function drawPupils() {
-  if (!width || !height) return;
+const sourceCanvas = document.createElement("canvas");
+const sourceCtx = sourceCanvas.getContext("2d");
 
-  ctx.clearRect(0, 0, width, height);
-  ctx.drawImage(baseCanvas, 0, 0);
+const maskCanvas = document.createElement("canvas");
+const maskCtx = maskCanvas.getContext("2d");
 
-  if (eyePoints.length !== 2) return;
+const characters = "@%#*+=-:. ";
 
-  eyePoints.forEach(point => {
-    const dx = (pointerX - 0.5) * 12;
-    const dy = (pointerY - 0.5) * 6;
+const cellWidth = 5.5;
+const cellHeight = 8;
 
-    const x = point.x * width + dx;
-    const y = point.y * height + dy;
+function preparePortrait(results) {
 
-    ctx.fillStyle = "#080808";
-    ctx.beginPath();
-    ctx.arc(x, y, Math.max(2.5, width * 0.009), 0, Math.PI * 2);
-    ctx.fill();
+  const imageData = sourceCtx.getImageData(
+    0, 0, width, height
+  ).data;
 
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.beginPath();
-    ctx.arc(x - 0.7, y - 0.7, Math.max(0.5, width * 0.0015), 0, Math.PI * 2);
-    ctx.fill();
-  });
-}
+  maskCtx.clearRect(0, 0, width, height);
 
-faceMesh.onResults(results => {
-  if (!results.multiFaceLandmarks?.length) {
-    eyePoints = [];
-    return;
-  }
+  maskCtx.drawImage(
+    results.segmentationMask,
+    0, 0, width, height
+  );
 
-  const face = results.multiFaceLandmarks[0];
+  const maskData = maskCtx.getImageData(
+    0, 0, width, height
+  ).data;
 
-  eyePoints = [
-    face[468],
-    face[473]
-  ];
+  cells = [];
 
-  drawPupils();
-});
+  const columns = Math.floor(width / cellWidth);
+  const rows = Math.floor(height / cellHeight);
 
-function updatePointer(event) {
-  const rect = output.getBoundingClientRect();
+  for (let row = 0; row < rows; row++) {
 
-  pointerX = Math.max(0, Math.min(1,
-    (event.clientX - rect.left) / rect.width
-  ));
+    for (let col = 0; col < columns; col++) {
 
-  pointerY = Math.max(0, Math.min(1,
-    (event.clientY - rect.top) / rect.height
-  ));
+      const x = Math.floor((col + 0.5) * cellWidth);
+      const y = Math.floor((row + 0.5) * cellHeight);
 
-  drawPupils();
-}
+      const index = (y * width + x) * 4;
 
-output.addEventListener("pointermove", updatePointer);
+      const r = imageData[index];
+      const g = imageData[index + 1];
+      const b = imageData[index + 2];
 
-output.addEventListener("pointerleave", () => {
-  pointerX = 0.5;
-  pointerY = 0.5;
-  drawPupils();
-});
+      const visibility = maskData[index];
 
-segmenter.onResults(async results => {
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, width, height);
+      if (visibility < 65) continue;
 
-  const maskCanvas = document.createElement("canvas");
-  maskCanvas.width = width;
-  maskCanvas.height = height;
+      const brightness =
+        r * 0.299 +
+        g * 0.587 +
+        b * 0.114;
 
-  const maskCtx = maskCanvas.getContext("2d");
-  maskCtx.drawImage(results.segmentationMask, 0, 0, width, height);
+      const charIndex = Math.min(
+        characters.length - 1,
+        Math.floor(brightness / 256 * characters.length)
+      );
 
-  const source = document.createElement("canvas");
-  source.width = width;
-  source.height = height;
+      const character = characters[charIndex];
 
-  const sourceCtx = source.getContext("2d");
-  sourceCtx.drawImage(currentImage, 0, 0, width, height);
+      if (character === " ") continue;
 
-  const pixels = sourceCtx.getImageData(0, 0, width, height).data;
-  const mask = maskCtx.getImageData(0, 0, width, height).data;
-
-  baseCanvas.width = width;
-  baseCanvas.height = height;
-  baseCtx = baseCanvas.getContext("2d");
-
-  baseCtx.fillStyle = "#000";
-  baseCtx.fillRect(0, 0, width, height);
-
-  const spacing = 2;
-  const radius = 0.6;
-
-  for (let y = 0; y < height; y += spacing) {
-    for (let x = 0; x < width; x += spacing) {
-      const px = Math.min(width - 1, Math.floor(x + spacing / 2));
-      const py = Math.min(height - 1, Math.floor(y + spacing / 2));
-      const i = (py * width + px) * 4;
-
-      const visibility = mask[i];
-      if (visibility < 70) continue;
-
-      baseCtx.globalAlpha = visibility / 255;
-      baseCtx.fillStyle =
-        `rgb(${pixels[i]},${pixels[i + 1]},${pixels[i + 2]})`;
-
-      baseCtx.beginPath();
-      baseCtx.arc(x + spacing / 2, y + spacing / 2, radius, 0, Math.PI * 2);
-      baseCtx.fill();
+      cells.push({
+        x: col * cellWidth,
+        y: row * cellHeight,
+        char: character,
+        color: `rgb(${r},${g},${b})`,
+        alpha: visibility / 255,
+        phase: Math.random() * Math.PI * 2
+      });
     }
   }
 
-  baseCtx.globalAlpha = 1;
-  drawPupils();
+  ready = true;
+  status.textContent = "YOUR PORTRAIT IS ALIVE";
 
-  try {
-    await faceMesh.send({ image: currentImage });
-  } catch (error) {
-    console.error("Face detection error:", error);
+  if (animationFrame) {
+    cancelAnimationFrame(animationFrame);
   }
 
-  status.textContent = "YOUR PORTRAIT IS READY";
+  animate();
+}
+
+function animate(time = 0) {
+
+  if (!ready) return;
+
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.font = "7px monospace";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  for (const cell of cells) {
+
+    const wave =
+      Math.sin(
+        time * 0.0007 +
+        cell.y * 0.025 +
+        cell.phase
+      );
+
+    const wave2 =
+      Math.cos(
+        time * 0.0005 +
+        cell.x * 0.018 +
+        cell.phase
+      );
+
+    const moveX = wave * 0.75;
+    const moveY = wave2 * 0.55;
+
+    ctx.globalAlpha = cell.alpha;
+    ctx.fillStyle = cell.color;
+
+    ctx.fillText(
+      cell.char,
+      cell.x + moveX,
+      cell.y + cellHeight / 2 + moveY
+    );
+  }
+
+  ctx.globalAlpha = 1;
+
+  animationFrame = requestAnimationFrame(animate);
+}
+
+segmenter.onResults(results => {
+  preparePortrait(results);
 });
 
 input.addEventListener("change", event => {
+
   const file = event.target.files[0];
+
   if (!file) return;
+
+  ready = false;
+
+  if (animationFrame) {
+    cancelAnimationFrame(animationFrame);
+  }
+
+  cells = [];
 
   const image = new Image();
   const imageURL = URL.createObjectURL(file);
@@ -248,7 +249,6 @@ input.addEventListener("change", event => {
   status.textContent = "PREPARING YOUR PORTRAIT...";
 
   image.onload = async () => {
-    currentImage = image;
 
     const scale = Math.min(
       420 / image.width,
@@ -262,26 +262,42 @@ input.addEventListener("change", event => {
     output.width = width;
     output.height = height;
 
+    sourceCanvas.width = width;
+    sourceCanvas.height = height;
+
+    maskCanvas.width = width;
+    maskCanvas.height = height;
+
+    sourceCtx.drawImage(
+      image,
+      0, 0, width, height
+    );
+
     status.textContent = "REMOVING BACKGROUND...";
 
     try {
-      await segmenter.send({ image });
+
+      await segmenter.send({
+        image: image
+      });
+
     } catch (error) {
-      status.textContent = "COULD NOT PROCESS PHOTO.";
+
+      status.textContent = "COULD NOT PROCESS PHOTO";
       console.error(error);
+
     }
 
     URL.revokeObjectURL(imageURL);
   };
 
   image.onerror = () => {
-    status.textContent = "COULD NOT LOAD PHOTO.";
+    status.textContent = "COULD NOT LOAD PHOTO";
     URL.revokeObjectURL(imageURL);
   };
 
   image.src = imageURL;
 });
-
 </script>
 
 </body>
