@@ -101,7 +101,7 @@ const sourceCtx = sourceCanvas.getContext("2d");
 const maskCanvas = document.createElement("canvas");
 const maskCtx = maskCanvas.getContext("2d");
 
-const characters = "@%#*+=-:. ";
+const characters = "@#%*+=-:.";
 
 const cellWidth = 5.5;
 const cellHeight = 8;
@@ -137,9 +137,9 @@ function preparePortrait(results) {
 
       const index = (y * width + x) * 4;
 
-      const r = imageData[index];
-      const g = imageData[index + 1];
-      const b = imageData[index + 2];
+      const r = Math.min(255, imageData[index] * 1.5 + 35);
+      const g = Math.min(255, imageData[index + 1] * 1.5 + 35);
+      const b = Math.min(255, imageData[index + 2] * 1.5 + 35);
 
       const visibility = maskData[index];
 
@@ -187,7 +187,7 @@ function animate(time = 0) {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, width, height);
 
-  ctx.font = "7px monospace";
+  ctx.font = "8px monospace";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
 
